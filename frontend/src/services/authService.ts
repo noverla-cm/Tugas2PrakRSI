@@ -46,6 +46,15 @@ export const authService = {
     }
   },
 
+  // Memberi tahu backend agar audit LOGOUT tercatat. Kegagalan tidak menghalangi logout di klien.
+  async logout(): Promise<void> {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      /* diabaikan: JWT stateless, sesi tetap berakhir di klien */
+    }
+  },
+
   async me(): Promise<User> {
     try {
       const { data } = await api.get('/auth/me');

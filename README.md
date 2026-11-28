@@ -1,6 +1,6 @@
 # Sistem Review Kantin (Praktikum RSI)
 
-Aplikasi review warung kantin. Repository ini memuat **backend** (Tugas 2 dan 3) dan **frontend** (Tugas 4).
+Aplikasi review warung kantin. Repository ini memuat **backend** (Tugas 2, 3, 5) dan **frontend** (Tugas 4, 5).
 
 | Bagian | Teknologi |
 | --- | --- |
@@ -14,7 +14,7 @@ Metode integrasi HTTP frontend: **Axios** (dipakai konsisten untuk seluruh komun
 
 ```
 src/            kode backend (routes, controllers, services, repositories, middlewares, dtos, db)
-db/             skrip SQL: 01 login, 02 skema, 03 data awal
+db/             skrip SQL: 01 login, 02 skema, 03 data awal, 06 audit (trigger append-only), 07 uji, 08 bukti
 frontend/       aplikasi React (Tugas 4)
 report/         skrip pembuat laporan PDF
 TESTING.md      panduan pengujian manual 12 skenario
@@ -28,7 +28,7 @@ TESTING.md      panduan pengujian manual 12 skenario
 
 ## Menjalankan backend
 
-1. **Database.** Buka `db/01-create-login-tugas2.sql`, ganti `GANTI_DENGAN_PASSWORD_KUAT` dengan password Anda, lalu jalankan skrip berurutan di SSMS: `db/01-create-login-tugas2.sql`, `db/02-schema.sql`, `db/03-seed-full.sql`. Pastikan database `review_kantin` sudah ada sebelum skrip 01 dijalankan (`CREATE DATABASE review_kantin;`). Jika database sudah dibuat dari skema lama (tabel sudah ada), jalankan juga `db/04-migrasi-cascade.sql` agar relasi data turunan (menu, review, like, flag) memakai `ON DELETE CASCADE`; skrip ini aman dijalankan berulang. Opsional: `db/05-sinkron-rating.sql` menyamakan `avg_rating` dan `review_count` warung dengan tabel review bila data review pernah diubah langsung di SSMS.
+1. **Database.** Buka `db/01-create-login-tugas2.sql`, ganti `GANTI_DENGAN_PASSWORD_KUAT` dengan password Anda, lalu jalankan skrip berurutan di SSMS: `db/01-create-login-tugas2.sql`, `db/02-schema.sql`, `db/03-seed-full.sql`, lalu **`db/06-audit-tugas5.sql`** (Tugas 5: trigger append-only, indeks, DENY UPDATE/DELETE; jika nama user database Anda bukan `verla`, ubah `@app_user` di skrip). Pastikan database `review_kantin` sudah ada sebelum skrip 01 dijalankan (`CREATE DATABASE review_kantin;`). Jika database sudah dibuat dari skema lama (tabel sudah ada), jalankan juga `db/04-migrasi-cascade.sql` agar relasi data turunan (menu, review, like, flag) memakai `ON DELETE CASCADE`; skrip ini aman dijalankan berulang. Opsional: `db/05-sinkron-rating.sql` menyamakan `avg_rating` dan `review_count` warung dengan tabel review bila data review pernah diubah langsung di SSMS.
 2. **Environment.** Salin `.env.example` menjadi `.env` (Windows: `copy .env.example .env`) lalu isi:
 
    | Variabel | Keterangan |
@@ -137,3 +137,22 @@ Setiap review ditambah atau dihapus, `avgRating` dan `reviewCount` warung dihitu
 
 - `TESTING.md`: langkah pengujian manual untuk 12 skenario tugas dan bukti yang perlu di-screenshot.
 - `report/build_report.py`: membuat laporan PDF `NIM_Nama.pdf` dari screenshot (petunjuk di bagian atas skrip).
+
+
+## Tugas 5: Validasi, Error Handling & Audit Log
+
+Semua endpoint audit hanya untuk **admin**. URL dapat diakses dengan prefix `/api/v1/...` maupun `/api/...` (mis. `/api/audit-logs`).
+
+| Endpoint | Keterangan |
+| --- | --- |
+| `POST /api/v1/auth/logout` | Login wajib. Mencatat audit `LOGOUT` (best-effort: gagal audit tidak menggagalkan logout) |
+| `GET /api/v1/audit-logs` | Daftar `{ status, data: { items, pagination } }`. Query: `page`, `pageSize`, `action`, `targetTable`, `targetId`, `userId`, `from`, `to` (divalidasi Zod, parameter asing ditolak 400) |
+| `GET /api/v1/audit-logs/:id` | Satu catatan (termasuk `userName`, `userEmail`); 404 bila tidak ada |
+
+- `LOGIN` dan `LOGOUT` mencatat `metadata` = `{ role, ip_address, user_agent, result }`, `target_table` = `USERS`, `target_id` = id user. Password dan token tidak pernah dicatat.
+- Mutasi data menulis audit **di transaksi yang sama** (`CREATE/UPDATE/DELETE_MENU`, serta bonus `*_STALL` dan `*_REVIEW`). Bila audit gagal, mutasi di-rollback.
+- `AUDIT_LOGS` append-only di level database: trigger `TR_AUDIT_LOGS_AppendOnly` + `DENY UPDATE, DELETE, ALTER` untuk login aplikasi.
+- Tidak ada endpoint `POST /audit-logs`: audit hanya ditulis oleh backend.
+- Frontend: menu **Audit log** (admin) di `/audit-logs` dengan filter, pagination, dan modal detail.
+
+Pengujian: lihat `TESTING-TUGAS5.md`. Pengujian otomatis (backend harus hidup): `npm run test:tugas5`.

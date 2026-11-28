@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { MenuItemService, type MenuActor } from '../services/menuItemService.ts';
+import { getAuditContext } from '../utils/auditContext.ts';
 
 export class MenuItemController {
   constructor(private menuItemService: MenuItemService = new MenuItemService()) {}
@@ -27,9 +28,10 @@ export class MenuItemController {
     });
   }
 
-  // Identitas dan role pengguna selalu berasal dari JWT (req.authUser).
+  // Identitas dan role pengguna selalu berasal dari JWT (req.authUser);
+  // ip_address dan user_agent berasal dari HTTP request.
   private getActor(req: Request): MenuActor | null {
-    return req.authUser ? { userId: req.authUser.userId, role: req.authUser.role } : null;
+    return getAuditContext(req);
   }
 
   private unauthorized(res: Response): Response {

@@ -2,7 +2,7 @@
   "name": "tugas2-review-kantin",
   "version": "1.0.0",
   "private": true,
-  "description": "Tugas 2 - REST API CRUD & Database Integration (Review Kantin)",
+  "description": "Review Kantin - REST API, Frontend, dan Audit Log (Tugas 2-5)",
   "main": "src/index.ts",
   "scripts": {
     "start": "tsx src/index.ts",
@@ -10,7 +10,8 @@
     "dev": "tsx watch src/index.ts",
     "predev": "npm run docs:gen",
     "docs:gen": "tsx src/docs/swagger.ts && tsx src/docs/addAuthDocs.ts",
-    "seed:passwords": "tsx src/scripts/setTestPasswords.ts"
+    "seed:passwords": "tsx src/scripts/setTestPasswords.ts",
+    "test:tugas5": "tsx src/scripts/testTugas5.ts"
   },
   "type": "commonjs",
   "dependencies": {

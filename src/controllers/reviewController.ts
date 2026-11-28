@@ -2,6 +2,7 @@
 import type { Request, Response } from 'express';
 import { ReviewService } from '../services/reviewService.ts';
 import { isUniqueViolation } from '../utils/dbErrors.ts';
+import { getAuditContext } from '../utils/auditContext.ts';
 
 export class ReviewController {
   constructor(private reviewService: ReviewService = new ReviewService()) {}
@@ -56,7 +57,8 @@ export class ReviewController {
   // POST /reviews — pengguna yang sudah login
   createReview = async (req: Request, res: Response): Promise<Response> => {
     try {
-      if (!req.authUser) {
+      const audit = getAuditContext(req);
+      if (!audit) {
         return res.status(401).json({
           status: 'error',
           message: 'Autentikasi diperlukan',
@@ -66,12 +68,15 @@ export class ReviewController {
       // userId diambil dari JWT, bukan dari body request.
       const { stallId, rating, comment } = res.locals.validated.body;
 
-      const review = await this.reviewService.createReview({
-        stallId,
-        rating,
-        comment: comment ?? null,
-        userId: req.authUser.userId,
-      });
+      const review = await this.reviewService.createReview(
+        {
+          stallId,
+          rating,
+          comment: comment ?? null,
+          userId: audit.userId,
+        },
+        audit
+      );
 
       return res.status(201).json({
         status: 'success',
@@ -85,8 +90,16 @@ export class ReviewController {
   // DELETE /reviews/:id — admin
   deleteReview = async (req: Request, res: Response): Promise<Response> => {
     try {
+      const audit = getAuditContext(req);
+      if (!audit) {
+        return res.status(401).json({
+          status: 'error',
+          message: 'Autentikasi diperlukan',
+        });
+      }
+
       const { id } = res.locals.validated.params;
-      const review = await this.reviewService.deleteReview(id);
+      const review = await this.reviewService.deleteReview(id, audit);
 
       return res.status(200).json({
         status: 'success',

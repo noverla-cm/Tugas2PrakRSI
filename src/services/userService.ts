@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { UserRepository, type CreateUserInput } from '../repositories/userRepository.ts';
 import type { UserResponseDto } from '../dtos/userDto.ts';
+import { AuditLogService } from './auditLogService.ts';
+import { buildAuditMetadata, type RequestMeta } from '../utils/auditContext.ts';
 
 type UserRow = {
   id: number;
@@ -22,7 +24,10 @@ function getJwtSecret(): string {
 }
 
 export class UserService {
-  constructor(private userRepository: UserRepository = new UserRepository()) {}
+  constructor(
+    private userRepository: UserRepository = new UserRepository(),
+    private auditLogService: AuditLogService = new AuditLogService(),
+  ) {}
 
   private toDto(row: UserRow): UserResponseDto {
     return {
@@ -76,7 +81,7 @@ export class UserService {
     return this.toDto(row);
   }
 
-  async login(input: { email: string; password: string }) {
+  async login(input: { email: string; password: string }, meta: RequestMeta) {
     const user = await this.userRepository.findByEmail(input.email);
 
     if (!user) {
@@ -89,6 +94,15 @@ export class UserService {
     );
 
     if (!passwordMatches) {
+      // Percobaan login gagal untuk akun yang ada dicatat (result: failure). Best-effort.
+      // Email yang tidak terdaftar tidak bisa dicatat karena AUDIT_LOGS.user_id wajib berisi user valid.
+      await this.auditLogService.recordBestEffort({
+        userId: user.id,
+        action: 'LOGIN',
+        targetTable: 'USERS',
+        targetId: user.id,
+        metadata: buildAuditMetadata({ role: user.role, ...meta }, {}, 'failure'),
+      });
       throw new Error('INVALID_CREDENTIALS');
     }
 
@@ -101,9 +115,30 @@ export class UserService {
       { expiresIn: '2h' }
     );
 
+    // Best-effort: jika audit gagal ditulis, login tetap berhasil.
+    await this.auditLogService.recordBestEffort({
+      userId: user.id,
+      action: 'LOGIN',
+      targetTable: 'USERS',
+      targetId: user.id,
+      metadata: buildAuditMetadata({ role: user.role, ...meta }),
+    });
+
     return {
       user: this.toDto(user),
       token,
     };
+  }
+
+  // Logout JWT bersifat stateless; backend hanya mencatat audit LOGOUT (best-effort).
+  // userId dan role berasal dari token yang sudah diautentikasi, bukan dari body.
+  async logout(actor: { userId: number; role: string }, meta: RequestMeta): Promise<void> {
+    await this.auditLogService.recordBestEffort({
+      userId: actor.userId,
+      action: 'LOGOUT',
+      targetTable: 'USERS',
+      targetId: actor.userId,
+      metadata: buildAuditMetadata({ role: actor.role, ...meta }),
+    });
   }
 }

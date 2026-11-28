@@ -5,12 +5,10 @@ import {
 import { StallRepository } from '../repositories/stallRepository.ts';
 import type { MenuItemResponseDto } from '../dtos/menuItemDto.ts';
 
-type UserRole = 'admin' | 'owner' | 'customer';
+import type { AuditContext } from '../utils/auditContext.ts';
 
-export interface MenuActor {
-  userId: number;
-  role: UserRole;
-}
+// Pelaku = hasil autentikasi (userId, role) + ip_address & user_agent dari HTTP request.
+export type MenuActor = AuditContext;
 
 export class MenuItemService {
   constructor(
@@ -54,7 +52,7 @@ export class MenuItemService {
   async createMenuItem(input: CreateMenuItemInput, actor: MenuActor): Promise<MenuItemResponseDto> {
     await this.assertCanManageStall(input.stallId, actor);
 
-    const row = await this.menuItemRepository.create(input);
+    const row = await this.menuItemRepository.create(input, actor);
     if (!row) throw new Error('MENU_ITEM_NOT_FOUND');
     return this.toDto(row);
   }
@@ -74,7 +72,7 @@ export class MenuItemService {
       await this.assertCanManageStall(input.stallId, actor);
     }
 
-    const row = await this.menuItemRepository.update(id, input);
+    const row = await this.menuItemRepository.update(id, input, actor);
     if (!row) throw new Error('MENU_ITEM_NOT_FOUND');
     return this.toDto(row);
   }
@@ -85,7 +83,7 @@ export class MenuItemService {
 
     await this.assertCanManageStall(existing.stallId, actor);
 
-    const row = await this.menuItemRepository.remove(id);
+    const row = await this.menuItemRepository.remove(id, actor);
     if (!row) throw new Error('MENU_ITEM_NOT_FOUND');
     return this.toDto(row);
   }

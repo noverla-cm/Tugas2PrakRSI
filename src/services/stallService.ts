@@ -5,12 +5,11 @@ import {
   type FindAllParams,
 } from '../repositories/stallRepository.ts';
 import type { StallResponseDto } from '../dtos/stallDto.ts';
+import type { AuditContext } from '../utils/auditContext.ts';
 
 type StallRow = NonNullable<Awaited<ReturnType<StallRepository['findById']>>>;
 
 type StallInput = Omit<CreateStallInput, 'ownerId'>;
-
-type UserRole = 'admin' | 'owner' | 'customer';
 
 export class StallService {
   constructor(private stallRepository: StallRepository = new StallRepository()) {}
@@ -45,13 +44,14 @@ export class StallService {
   }
 
   async createStall(
-    ownerId: number,
-    input: StallInput
+    input: StallInput,
+    audit: AuditContext
   ): Promise<StallResponseDto> {
+    // Pemilik warung = pengguna yang sedang login (dari JWT).
     const row = await this.stallRepository.create({
       ...input,
-      ownerId,
-    });
+      ownerId: audit.userId,
+    }, audit);
 
     if (!row) throw new Error('STALL_CREATION_FAILED');
 
@@ -61,9 +61,9 @@ export class StallService {
   async updateStall(
     id: number,
     input: StallInput,
-    userId: number,
-    role: UserRole
+    audit: AuditContext
   ): Promise<StallResponseDto> {
+    const { userId, role } = audit;
     const existingStall = await this.stallRepository.findById(id);
 
     if (!existingStall) throw new Error('STALL_NOT_FOUND');
@@ -72,15 +72,15 @@ export class StallService {
       throw new Error('FORBIDDEN_STALL_ACCESS');
     }
 
-    const row = await this.stallRepository.update(id, input);
+    const row = await this.stallRepository.update(id, input, audit);
 
     if (!row) throw new Error('STALL_NOT_FOUND');
 
     return this.toDto(row);
   }
 
-  async deleteStall(id: number): Promise<StallResponseDto> {
-    const row = await this.stallRepository.remove(id);
+  async deleteStall(id: number, audit: AuditContext): Promise<StallResponseDto> {
+    const row = await this.stallRepository.remove(id, audit);
 
     if (!row) throw new Error('STALL_NOT_FOUND');
 

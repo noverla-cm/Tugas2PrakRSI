@@ -21,6 +21,15 @@ const PORT: number = 3000;
 
 app.use(express.json());
 
+// Alias: /api/<resource> diteruskan ke /api/v1/<resource> (mis. /api/audit-logs, /api/auth/logout),
+// sehingga kedua bentuk URL bekerja. Tidak mengubah URL yang sudah memakai /api/v1.
+app.use((req: Request, _res: Response, next) => {
+  if (req.url.startsWith('/api/') && !req.url.startsWith('/api/v1/')) {
+    req.url = '/api/v1/' + req.url.slice('/api/'.length);
+  }
+  next();
+});
+
 // Dokumentasi Swagger
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
@@ -96,6 +105,18 @@ app.use(errorHandler);
   #swagger.responses[200] = { description: 'Login berhasil dan token diberikan' }
   #swagger.responses[400] = { description: 'Validasi gagal' }
   #swagger.responses[401] = { description: 'Email atau password salah' }
+ */
+ // #swagger.end
+
+ // #swagger.start
+ /*
+  #swagger.path = '/api/v1/auth/logout'
+  #swagger.method = 'post'
+  #swagger.tags = ['Auth']
+  #swagger.summary = 'Logout pengguna (mencatat audit LOGOUT)'
+  #swagger.security = [{ "BearerAuth": [] }]
+  #swagger.responses[200] = { description: 'Logout berhasil' }
+  #swagger.responses[401] = { description: 'Token tidak valid atau tidak diberikan' }
  */
  // #swagger.end
 

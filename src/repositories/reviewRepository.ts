@@ -1,6 +1,8 @@
 import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
 import { reviews, users, likes, flags, stalls } from '../db/schema.ts';
+import { writeAudit } from './auditLogRepository.ts';
+import { buildAuditMetadata, type AuditContext } from '../utils/auditContext.ts';
 
 export interface CreateReviewInput {
   stallId: number;
@@ -65,7 +67,7 @@ export class ReviewRepository {
   }
 
   // Menambah review dan memperbarui avg_rating + review_count warung dalam SATU transaksi.
-  async create(input: CreateReviewInput) {
+  async create(input: CreateReviewInput, audit: AuditContext) {
     const db = await getDb();
 
     return db.transaction(async (tx) => {
@@ -82,14 +84,27 @@ export class ReviewRepository {
           likeCount: 0,
         });
 
+      const row = rows[0];
+      if (!row) return undefined;
+
       await recalculateStallRating(tx, input.stallId);
-      return rows[0];
+
+      await writeAudit(tx, {
+        userId: audit.userId,
+        action: 'CREATE_REVIEW',
+        targetTable: 'REVIEWS',
+        targetId: row.id,
+        metadata: buildAuditMetadata(audit, {
+          after: { stallId: row.stallId, rating: row.rating },
+        }),
+      });
+      return row;
     });
   }
 
   // Menghapus review beserta likes dan flags-nya, lalu memperbarui avg_rating + review_count
   // warung, semuanya dalam SATU transaksi (tidak gagal karena foreign key, tidak setengah terhapus).
-  async remove(id: number) {
+  async remove(id: number, audit: AuditContext) {
     const db = await getDb();
 
     return db.transaction(async (tx) => {
@@ -106,9 +121,22 @@ export class ReviewRepository {
       await tx.delete(flags).where(eq(flags.reviewId, id));
 
       const rows = await tx.delete(reviews).where(eq(reviews.id, id)).output();
+      const row = rows[0];
 
       await recalculateStallRating(tx, stallId);
-      return rows[0];
+
+      if (row) {
+        await writeAudit(tx, {
+          userId: audit.userId,
+          action: 'DELETE_REVIEW',
+          targetTable: 'REVIEWS',
+          targetId: row.id,
+          metadata: buildAuditMetadata(audit, {
+            before: { stallId: row.stallId, rating: row.rating, authorId: row.userId },
+          }),
+        });
+      }
+      return row;
     });
   }
 }
