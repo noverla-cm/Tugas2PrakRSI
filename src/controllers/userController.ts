@@ -1,6 +1,7 @@
 
 import type { Request, Response } from 'express';
 import { UserService } from '../services/userService.ts';
+import { getRequestMeta } from '../utils/auditContext.ts';
 
 export class UserController {
   constructor(private userService: UserService = new UserService()) {}
@@ -89,7 +90,8 @@ export class UserController {
   login = async (req: Request, res: Response): Promise<Response> => {
     try {
       const result = await this.userService.login(
-        res.locals.validated.body
+        res.locals.validated.body,
+        getRequestMeta(req)
       );
 
       return res.status(200).json({
@@ -102,7 +104,27 @@ export class UserController {
     }
   };
 
-  
+  // POST /auth/logout — wajib login. Kegagalan audit tidak menggagalkan logout.
+  logout = async (req: Request, res: Response): Promise<Response> => {
+    try {
+      if (!req.authUser) {
+        return res.status(401).json({
+          status: 'error',
+          message: 'Autentikasi diperlukan',
+        });
+      }
+
+      await this.userService.logout(req.authUser, getRequestMeta(req));
+
+      return res.status(200).json({
+        status: 'success',
+        message: 'Logout berhasil',
+      });
+    } catch (error) {
+      return this.handleError(res, error);
+    }
+  };
+
 getMe = async (req: Request, res: Response): Promise<Response> => {
   try {
     if (!req.authUser) {

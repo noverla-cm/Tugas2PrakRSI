@@ -12,7 +12,7 @@ interface AuthState {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   canCreate: boolean;
   canEdit: (stall: Stall) => boolean;
   canDelete: boolean;
@@ -59,8 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authService.register(input);
   }, []);
 
-  const logout = useCallback(() => {
-    // JWT bersifat stateless: sesi diakhiri dengan menghapus token di sisi klien.
+  const logout = useCallback(async () => {
+    // Panggil backend dulu (mencatat audit LOGOUT) selagi token masih ada, lalu hapus token di klien.
+    // JWT bersifat stateless, jadi sesi tetap berakhir di klien walaupun panggilan ini gagal.
+    await authService.logout();
     tokenStore.clear();
     setUser(null);
   }, []);

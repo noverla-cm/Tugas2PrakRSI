@@ -3,7 +3,7 @@ import swaggerAutogen from 'swagger-autogen';
 
 const doc = {
   info: {
-    title: 'Review Kantin API - Tugas 3',
+    title: 'Review Kantin API - Tugas 5',
     version: '1.0.0',
   },
   servers: [{ url: 'http://localhost:3000' }],
@@ -56,12 +56,6 @@ const doc = {
     },
     FlagStatusInput: {
       $status: 'resolved',
-    },
-    AuditLogInput: {
-      $action: 'CREATE',
-      $targetTable: 'STALLS',
-      $targetId: 1,
-      metadata: '{}',
     },
   },
 };

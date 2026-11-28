@@ -45,6 +45,18 @@ swagger.paths['/api/v1/auth/login'] = {
   },
 };
 
+swagger.paths['/api/v1/auth/logout'] = {
+  post: {
+    tags: ['Auth'],
+    summary: 'Logout pengguna (mencatat audit LOGOUT)',
+    security: [{ BearerAuth: [] }],
+    responses: {
+      200: { description: 'Logout berhasil' },
+      401: { description: 'Token tidak valid atau tidak diberikan' },
+    },
+  },
+};
+
 swagger.paths['/api/v1/auth/me'] = {
   get: {
     tags: ['Auth'],

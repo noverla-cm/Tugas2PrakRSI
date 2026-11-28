@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { StallService } from '../services/stallService.ts';
 import { ReviewService } from '../services/reviewService.ts';
 import { isUniqueViolation } from '../utils/dbErrors.ts';
+import { getAuditContext } from '../utils/auditContext.ts';
 
 export class StallController {
   private stallService: StallService;
@@ -81,7 +82,8 @@ export class StallController {
 
   createStall = async (req: Request, res: Response): Promise<Response> => {
     try {
-      if (!req.authUser) {
+      const audit = getAuditContext(req);
+      if (!audit) {
         return res.status(401).json({
           status: 'error',
           message: 'Autentikasi diperlukan',
@@ -89,10 +91,7 @@ export class StallController {
       }
 
       const input = res.locals.validated.body;
-      const stall = await this.stallService.createStall(
-        req.authUser.userId,
-        input
-      );
+      const stall = await this.stallService.createStall(input, audit);
 
       return res.status(201).json({ status: 'success', data: stall });
     } catch (error) {
@@ -102,7 +101,8 @@ export class StallController {
 
   updateStall = async (req: Request, res: Response): Promise<Response> => {
     try {
-      if (!req.authUser) {
+      const audit = getAuditContext(req);
+      if (!audit) {
         return res.status(401).json({
           status: 'error',
           message: 'Autentikasi diperlukan',
@@ -112,12 +112,7 @@ export class StallController {
       const { id } = res.locals.validated.params;
       const input = res.locals.validated.body;
 
-      const stall = await this.stallService.updateStall(
-        id,
-        input,
-        req.authUser.userId,
-        req.authUser.role
-      );
+      const stall = await this.stallService.updateStall(id, input, audit);
 
       return res.status(200).json({ status: 'success', data: stall });
     } catch (error) {
@@ -127,8 +122,16 @@ export class StallController {
 
   deleteStall = async (req: Request, res: Response): Promise<Response> => {
     try {
+      const audit = getAuditContext(req);
+      if (!audit) {
+        return res.status(401).json({
+          status: 'error',
+          message: 'Autentikasi diperlukan',
+        });
+      }
+
       const { id } = res.locals.validated.params;
-      const stall = await this.stallService.deleteStall(id);
+      const stall = await this.stallService.deleteStall(id, audit);
 
       return res.status(200).json({ status: 'success', data: stall });
     } catch (error) {
@@ -139,7 +142,8 @@ export class StallController {
   // POST /stalls/:id/reviews — membuat review untuk warung
   createReview = async (req: Request, res: Response): Promise<Response> => {
     try {
-      if (!req.authUser) {
+      const audit = getAuditContext(req);
+      if (!audit) {
         return res.status(401).json({
           status: 'error',
           message: 'Autentikasi diperlukan',
@@ -151,12 +155,15 @@ export class StallController {
 
       // Satu jalur pembuatan review: ReviewService (sama dengan POST /reviews),
       // sehingga validasi dan pembaruan avg_rating/review_count selalu sama.
-      const review = await this.reviewService.createReview({
-        stallId: id,
-        userId: req.authUser.userId,
-        rating: input.rating,
-        comment: input.comment ?? null,
-      });
+      const review = await this.reviewService.createReview(
+        {
+          stallId: id,
+          userId: audit.userId,
+          rating: input.rating,
+          comment: input.comment ?? null,
+        },
+        audit
+      );
 
       return res.status(201).json({
         status: 'success',
